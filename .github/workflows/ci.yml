@@ -18,7 +18,10 @@ jobs:
           - os: windows-latest
             exe: satstall.exe
             asset: satstall-windows-x86_64.exe
+            rustflags: -C target-feature=+crt-static # no Visual C++ runtime needed
     runs-on: ${{ matrix.os }}
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt && rustup default stable
@@ -28,6 +31,9 @@ jobs:
       - run: cargo build --locked --release
       - shell: bash
         run: mkdir dist && cp "target/release/${{ matrix.exe }}" "dist/${{ matrix.asset }}"
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: if grep -qi vcruntime dist/*; then echo "needs the Visual C++ runtime"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}

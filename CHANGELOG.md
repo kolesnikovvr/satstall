@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Windows: the program no longer needs the Visual C++ runtime. Without it, earlier versions did not start.
+
 ## 0.1.1
 
 - Windows: saving waits up to 1.5 seconds when another program, such as a backup tool, holds

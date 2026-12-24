@@ -1,6 +1,6 @@
 [package]
 name = "satstall"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.89"
 description = "Self-hosted shop in one binary: sell files and licence keys for on-chain Bitcoin"
