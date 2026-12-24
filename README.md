@@ -6,8 +6,10 @@ payments go straight to your wallet: satstall only knows a public key and cannot
 
 ![The shop page: two demo items with price tags and Buy buttons](docs/shop.png)
 
-Version 0.1. It has not been audited, and no real payment has gone through it yet: the tests use a
-simulated block explorer. Read [Limits](#limits) before using it with real money.
+Version 0.1. It has not been audited, and no payment with real bitcoin has gone through it yet. The
+automated tests use a simulated block explorer, and one full purchase was made on the signet test
+network ([transaction](https://blockstream.info/signet/tx/ab808d9d6fbab85222e9c9b41d3ed3f36bcc77901d15888857c2aaa691ad279d)).
+Read [Limits](#limits) before using it with real money.
 
 Built and reviewed by AI agents (Claude) as part of an open experiment,
 [Five days for one bitcoin payment](https://kolesnikovvr.github.io/five-days-for-bitcoin/).
