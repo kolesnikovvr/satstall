@@ -1,0 +1,4 @@
+# Only affects the windows-gnu toolchain. Its bundled GNU ld makes binaries that crash at
+# startup when the import libraries come from llvm-dlltool. rust-lld ships with Rust.
+[target.x86_64-pc-windows-gnu]
+linker = "rust-lld"

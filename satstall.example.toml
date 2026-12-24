@@ -1,0 +1,51 @@
+# satstall configuration. Paths are relative to this file.
+
+title = "My stall"
+
+# How buyers reach you when something goes wrong. Required on mainnet.
+contact = ""
+
+# Keep this on localhost and put an HTTPS reverse proxy in front of it.
+listen = "127.0.0.1:8402"
+
+# mainnet, testnet (testnet3), signet or regtest. Try signet or testnet first.
+network = "mainnet"
+
+# Account-level extended PUBLIC key of a native SegWit (BIP84) wallet:
+# xpub or zpub on mainnet, tpub or vpub on test networks.
+# Use a new account that receives nothing except shop payments.
+# Never paste a private key or a seed phrase here.
+xpub = "REPLACE_WITH_YOUR_ACCOUNT_XPUB"
+
+# Esplora API that reports payments. It is trusted: see "Limits" in the README.
+#   testnet: https://blockstream.info/testnet/api
+#   signet:  https://blockstream.info/signet/api
+esplora_url = "https://blockstream.info/api"
+
+# Confirmations needed before delivery.
+confirmations = 1
+
+# Orders, address counter and delivered keys live here. Back it up.
+data_dir = "data"
+
+# New orders are refused while this many are open: unpaid, and less than an hour old,
+# recently viewed, or partly paid.
+max_open_orders = 100
+
+# How often to ask the explorer about recent orders (at least 15).
+poll_seconds = 30
+
+# One [[product]] block per item, with exactly one of file or keys_file.
+[[product]]
+id = "my-app"
+name = "My app 1.0"
+description = "What the buyer gets, in a sentence or two."
+price_sats = 25000
+file = "files/my-app.zip"
+
+# [[product]]
+# id = "my-app-licence"
+# name = "My app licence key"
+# description = "One key for one person."
+# price_sats = 40000
+# keys_file = "keys/my-app.txt"   # one key per line; add lines any time

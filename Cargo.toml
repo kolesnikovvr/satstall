@@ -1,0 +1,33 @@
+[package]
+name = "satstall"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Self-hosted shop in one binary: sell files and licence keys for on-chain Bitcoin"
+repository = "https://github.com/kolesnikovvr/satstall"
+license = "AGPL-3.0-only"
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+bech32 = "0.12.0"
+bs58 = "0.5.1"
+getrandom = "0.4.4"
+hex = "0.4.3"
+hmac = "0.13.0"
+k256 = { version = "0.14.0", default-features = false, features = ["arithmetic", "std"] }
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
+ripemd = "0.2.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "signal", "fs", "sync"] }
+tokio-util = { version = "0.7.20", features = ["io"] }
+toml = "1.2.3"
+ureq = { version = "3.6.0", default-features = false, features = ["json"] }
+
+[target."cfg(windows)".dependencies]
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls"] }
+
+[target."cfg(not(windows))".dependencies]
+ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
