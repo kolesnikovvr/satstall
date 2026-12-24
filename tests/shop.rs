@@ -393,3 +393,20 @@ fn starts_without_the_explorer_but_refuses_the_wrong_chain() {
     assert!(String::from_utf8_lossy(&output.stdout).contains("is serving"));
     assert!(String::from_utf8_lossy(&output.stderr).contains("not on signet"));
 }
+
+/// 0.1.1: a state file that cannot be replaced gives a clear page and no address.
+#[cfg(windows)]
+#[test]
+fn an_unsaved_order_shows_no_address() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (dir, config) = setup("held", &fake_esplora(world(Chain::Empty)));
+    let shop = Shop::start(&config);
+    let state = dir.join("data/state.json");
+    let held = std::fs::OpenOptions::new().read(true).share_mode(3).open(state).unwrap();
+    let mut r = Shop::agent().post(format!("{}/buy/app", shop.url)).send_empty().unwrap();
+    let page = r.body_mut().read_to_string().unwrap();
+    assert_eq!(r.status().as_u16(), 503);
+    assert!(page.contains("nothing to pay") && !page.contains("bcrt1q"), "{page}");
+    drop(held);
+    assert_eq!(shop.buy("app").0, 303);
+}

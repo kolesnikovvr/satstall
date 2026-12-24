@@ -10,6 +10,7 @@ use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 pub const HOUR: u64 = 3600;
 /// How long a new order is watched before someone has to open its page again.
@@ -385,6 +386,27 @@ pub fn read_state(path: &Path, network: Network) -> Result<Option<State>> {
     Ok(Some(state))
 }
 
+/// How long a save waits for another program to let go of the state file.
+const BUSY_WAIT: Duration = Duration::from_millis(1500);
+
+/// On Windows, backup tools and virus scanners can briefly block opening or replacing a file.
+fn while_busy<T>(mut action: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    let deadline = Instant::now() + BUSY_WAIT;
+    loop {
+        match action() {
+            // Access denied, sharing violation, lock violation.
+            Err(e)
+                if cfg!(windows)
+                    && matches!(e.raw_os_error(), Some(5 | 32 | 33))
+                    && Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            result => return result,
+        }
+    }
+}
+
 fn write_state(path: &Path, state: &State) -> Result<()> {
     let temp = path.with_extension("json.tmp");
     let write = || -> Result<()> {
@@ -392,11 +414,11 @@ fn write_state(path: &Path, state: &State) -> Result<()> {
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options.open(&temp)?;
+        let mut file = while_busy(|| options.open(&temp))?;
         file.write_all(&serde_json::to_vec_pretty(state)?)?;
         file.sync_all()?;
         drop(file);
-        fs::rename(&temp, path)?;
+        while_busy(|| fs::rename(&temp, path))?;
         #[cfg(unix)]
         File::open(path.parent().expect("state file has a directory"))?.sync_all()?;
         Ok(())
@@ -533,6 +555,55 @@ mod tests {
         let next = store.update(|s| s.create_order(&c, p, 0, &HashSet::new())).unwrap();
         assert_eq!(next, Err(Refusal::SoldOut));
         assert_eq!(store.read().next_index[c.account.id()], 3);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn saving_waits_for_a_program_that_holds_the_state_file() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = temp("held");
+        let path = dir.join("state.json");
+        let c = config(&dir, "K1\nK2", 10);
+        let store = Store::open(&dir, Network::Regtest).unwrap();
+        // Shares reading and writing, but not deleting or replacing.
+        let hold = || OpenOptions::new().read(true).share_mode(3).open(&path).unwrap();
+        let buy = || store.update(|s| s.create_order(&c, &c.products[0], 0, &HashSet::new()));
+
+        let held = hold();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            drop(held);
+        });
+        assert_eq!(buy().unwrap().unwrap().index, 0);
+        release.join().unwrap();
+
+        // Held for too long: an error, and nothing changes in memory or on disk.
+        let before = fs::read(&path).unwrap();
+        let held = hold();
+        assert!(buy().is_err());
+        assert_eq!(fs::read(&path).unwrap(), before);
+        assert_eq!(store.read().orders.len(), 1);
+        drop(held);
+        assert_eq!(buy().unwrap().unwrap().index, 1);
+    }
+
+    #[test]
+    fn a_raised_address_counter_is_accepted() {
+        let dir = temp("raised");
+        let path = dir.join("state.json");
+        let c = config(&dir, "K1\nK2", 10);
+        let buy = |store: &Store| {
+            store.update(|s| s.create_order(&c, &c.products[0], 0, &HashSet::new()))
+        };
+        let store = Store::open(&dir, Network::Regtest).unwrap();
+        buy(&store).unwrap().unwrap();
+        drop(store);
+        let counter = |n| format!("\"{}\": {n}", c.account.id());
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains(&counter(1)));
+        fs::write(&path, text.replace(&counter(1), &counter(500))).unwrap();
+        let order = buy(&Store::open(&dir, Network::Regtest).unwrap()).unwrap().unwrap();
+        assert_eq!((order.index, order.address), (500, c.account.address(500).unwrap()));
     }
 
     #[test]

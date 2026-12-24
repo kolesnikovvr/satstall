@@ -110,7 +110,19 @@ async fn buy(
         return Ok(busy(why));
     }
     let create = || app.store.update(|s| s.create_order(&app.config, product, now(), &viewed));
-    let result = block_in_place(create).map_err(|e| failed("new order", &e))?;
+    let result = match block_in_place(create) {
+        Ok(result) => result,
+        Err(e) => {
+            eprintln!("new order: {e:#}");
+            return Ok(message(
+                &app,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "The order was not created",
+                "The shop could not save it, so there is nothing to pay. Go back and try again \
+                 in a minute.",
+            ));
+        }
+    };
     Ok(match result {
         Ok(order) => {
             let to = format!("/order/{}", order.token);
@@ -140,7 +152,10 @@ async fn order(State(app): Shared, Path(token): Path<String>) -> Result<Html<Str
                 Ok(())
             })
         };
-        block_in_place(rearm).map_err(|e| failed("resume order", &e))?;
+        // The buyer still gets the page; its next refresh tries again.
+        if let Err(e) = block_in_place(rearm) {
+            eprintln!("resume order #{}: {e:#}", order.index);
+        }
         order = find().ok_or(StatusCode::NOT_FOUND)?;
     }
     pages::order(&app.config, &order, app.stalled(&order))

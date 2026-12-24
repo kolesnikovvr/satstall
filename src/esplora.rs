@@ -195,7 +195,7 @@ pub fn watch(app: &App, esplora: &Esplora) -> Result<Infallible> {
             Ok(()) => normal,
             Err(e) => {
                 let next = (wait * 2).min(MAX_BACKOFF.max(normal));
-                eprintln!("explorer: {e:#}; next try in {} s", next.as_secs());
+                eprintln!("payment check: {e:#}; next try in {} s", next.as_secs());
                 next
             }
         };

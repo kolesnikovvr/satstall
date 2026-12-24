@@ -214,10 +214,28 @@ fn serve(path: &Path) -> Result<()> {
                     Err(_) => anyhow!("the payment watcher crashed; restart satstall"),
                 });
             }
-            _ = tokio::signal::ctrl_c() => println!("Stopped."),
+            result = stop_signal() => {
+                result?;
+                println!("Stopped.");
+            }
         }
         Ok(())
     })
+}
+
+/// Waits for Ctrl+C or, on Unix, the SIGTERM that systemd sends.
+async fn stop_signal() -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut terminate = signal(SignalKind::terminate())?;
+        tokio::select! {
+            result = tokio::signal::ctrl_c() => result,
+            _ = terminate.recv() => Ok(()),
+        }
+    }
+    #[cfg(not(unix))]
+    tokio::signal::ctrl_c().await
 }
 
 fn orders(path: &Path) -> Result<()> {

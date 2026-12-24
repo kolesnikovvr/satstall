@@ -6,7 +6,7 @@ payments go straight to your wallet: satstall only knows a public key and cannot
 
 ![The shop page: two demo items with price tags and Buy buttons](docs/shop.png)
 
-Version 0.1. It has not been audited, and no payment with real bitcoin has gone through it yet. The
+Version 0.1.1. It has not been audited, and no payment with real bitcoin has gone through it yet. The
 automated tests use a simulated block explorer, and one full purchase was made on the signet test
 network ([transaction](https://blockstream.info/signet/tx/ab808d9d6fbab85222e9c9b41d3ed3f36bcc77901d15888857c2aaa691ad279d)).
 Read [Limits](#limits) before using it with real money.
@@ -23,6 +23,10 @@ Download a program for Windows or Linux (x86-64) from
 ```sh
 cargo install --locked --git https://github.com/kolesnikovvr/satstall
 ```
+
+The Linux program is built on Ubuntu 22.04 and needs glibc 2.35 or newer. That should cover Debian
+12, Ubuntu 22.04, Fedora 36 and anything newer, but it has not been tested on each of them. It does
+not cover Alpine or other musl systems, or RHEL 9 and its relatives; build from source there.
 
 Then create a config:
 
@@ -63,12 +67,29 @@ Try `signet` or `testnet` first. A complete example is in
 
 Keep `listen` on localhost and put an HTTPS reverse proxy (Caddy, nginx) in front, at the root of
 a domain or subdomain. An order link is a secret that opens the purchase, and without HTTPS
-someone on the network could read it or replace the payment address. Turn off access logs for
-`/order/`, and consider a rate limit on `/buy/`.
+someone on the network could read it or replace the payment address.
+
+Keep order links out of the proxy's logs, and that means **error logs as well as access logs**. nginx,
+for example, writes the full request line to its error log when satstall is not running. For `/order/`,
+turn off the access log and send the error log to `/dev/null`, or make sure nobody else can read the
+logs. Consider a rate limit on `/buy/`.
 
 Back up `data_dir`. It holds orders, delivered keys and the address counter. satstall refuses to
 start if its state file is damaged or has disappeared, because starting over would reuse addresses.
-Restoring an old backup reuses the addresses issued since then.
+
+**Restoring an old backup** would issue the addresses given out since then a second time, and one
+payment could then count for two orders. Raise the address counter before you start satstall again:
+
+1. Stop satstall and keep a copy of the current `data_dir`, even if it is damaged.
+2. Put the backup's `state.json` in place and find `next_index`. It has one line per account key,
+   such as `"0123456789abcdef": 42`.
+3. Raise that number by more than the orders that could have been created since the backup. If in
+   doubt, add 1000. Never lower it.
+4. Start satstall. New orders continue from the new number.
+
+Orders made after the backup are gone from the shop, and so is the record of the licence keys they
+received. Remove those keys from `keys_file`, or they will be sold again. The skipped addresses also
+count towards your wallet's [gap limit](#limits), so raise it above the size of the jump.
 
 ## How payment works
 
